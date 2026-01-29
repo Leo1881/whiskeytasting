@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rate Whiskey - Tasting Room</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Montserrat:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family:
+          "Montserrat",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: #283645;
+        color: #fff;
+        min-height: 100vh;
+        padding: 20px;
+      }
+      .container {
+        max-width: 500px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 32px;
+        text-align: center;
+        margin-bottom: 8px;
+        font-family: "Playfair Display", serif;
+        font-weight: bold;
+      }
+      .distillery {
+        font-size: 20px;
+        color: #b87333;
+        text-align: center;
+        margin-bottom: 40px;
+      }
+      .rating-section {
+        margin-bottom: 30px;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .rating-section label {
+        display: block;
+        font-size: 24px;
+        margin-bottom: 12px;
+        font-weight: 600;
+        color: #1a1a1a;
+      }
+      input[type="range"] {
+        width: 100%;
+        height: 40px;
+        margin-bottom: 8px;
+      }
+      .score {
+        font-size: 32px;
+        color: #b87333;
+        text-align: center;
+        font-weight: bold;
+      }
+      button {
+        width: 100%;
+        background: #b87333;
+        border: none;
+        border-radius: 12px;
+        padding: 18px;
+        font-size: 20px;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+        margin-top: 30px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      }
+      button:hover {
+        background: #966328;
+      }
+      button:disabled {
+        background: #4a4a4a;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1 id="whiskey-name"></h1>
+      <div class="distillery" id="whiskey-distillery"></div>
+
+      <div class="rating-section">
+        <label>Nose</label>
+        <input type="range" id="nose" min="0" max="10" step="0.5" value="5" />
+        <div class="score" id="nose-score">5</div>
+      </div>
+
+      <div class="rating-section">
+        <label>Palate</label>
+        <input type="range" id="palate" min="0" max="10" step="0.5" value="5" />
+        <div class="score" id="palate-score">5</div>
+      </div>
+
+      <div class="rating-section">
+        <label>Finish</label>
+        <input type="range" id="finish" min="0" max="10" step="0.5" value="5" />
+        <div class="score" id="finish-score">5</div>
+      </div>
+
+      <button onclick="submitRating()">Submit Rating</button>
+    </div>
+
+    <script>
+      const API_BASE = window.location.origin + "/api";
+      const sessionId = window.location.pathname
+        .split("/rate/")[1]
+        .split("/")[0];
+      const whiskeyId = window.location.pathname
+        .split("/rate/")[1]
+        .split("/")[1];
+      const participantId = localStorage.getItem("participantId");
+
+      // Load whiskey details
+      async function loadWhiskey() {
+        const response = await fetch(`${API_BASE}/tastings/${sessionId}`);
+        const data = await response.json();
+        const whiskey = data.session.whiskeys.find((w) => w.id === whiskeyId);
+
+        document.getElementById("whiskey-name").textContent = whiskey.name;
+        document.getElementById("whiskey-distillery").textContent =
+          whiskey.distillery;
+      }
+
+      // Update score displays
+      document.getElementById("nose").addEventListener("input", (e) => {
+        document.getElementById("nose-score").textContent = Math.round(
+          e.target.value,
+        );
+      });
+      document.getElementById("palate").addEventListener("input", (e) => {
+        document.getElementById("palate-score").textContent = Math.round(
+          e.target.value,
+        );
+      });
+      document.getElementById("finish").addEventListener("input", (e) => {
+        document.getElementById("finish-score").textContent = Math.round(
+          e.target.value,
+        );
+      });
+
+      async function submitRating() {
+        const nose = Math.round(document.getElementById("nose").value);
+        const palate = Math.round(document.getElementById("palate").value);
+        const finish = Math.round(document.getElementById("finish").value);
+
+        try {
+          const response = await fetch(`${API_BASE}/ratings`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              participantId,
+              whiskeyId,
+              noseScore: nose,
+              palateScore: palate,
+              finishScore: finish,
+            }),
+          });
+
+          if (!response.ok) throw new Error("Failed to submit");
+
+          alert("Rating submitted!");
+          window.location.href = `/join/${sessionId}`;
+        } catch (error) {
+          alert("Error: " + error.message);
+        }
+      }
+
+      loadWhiskey();
+    </script>
+  </body>
+</html>

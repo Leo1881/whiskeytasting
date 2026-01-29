@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Summary - Tasting Room</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Montserrat:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family:
+          "Montserrat",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: #283645;
+        color: #fff;
+        min-height: 100vh;
+        padding: 20px;
+      }
+      .container {
+        max-width: 500px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 28px;
+        text-align: center;
+        margin-bottom: 4px;
+        font-family: "Playfair Display", serif;
+        font-weight: bold;
+      }
+      .distillery {
+        font-size: 16px;
+        color: #b87333;
+        text-align: center;
+        margin-bottom: 24px;
+      }
+      .section {
+        margin-bottom: 20px;
+      }
+      .section-title {
+        font-size: 20px;
+        text-align: center;
+        margin-bottom: 12px;
+        font-weight: 600;
+        color: #b87333;
+      }
+      .participant-card {
+        background: #ffffff;
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 8px;
+        border: 1px solid #3a4552;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      }
+      .participant-card.current-user {
+        border: 2px solid #b87333;
+      }
+      .participant-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .participant-name {
+        font-size: 15px;
+        font-weight: 600;
+        color: #1a1a1a;
+        flex: 1;
+      }
+      .quality-score-compact {
+        font-size: 13px;
+        font-weight: 600;
+        color: #b87333;
+      }
+      .ratings-compact {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 4px;
+      }
+      .rating-compact {
+        font-size: 13px;
+        color: #1a1a1a;
+      }
+      .price-compact {
+        font-size: 13px;
+        font-weight: 600;
+        color: #b87333;
+      }
+      .stat-card {
+        background: #ffffff;
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+        border: 1px solid #3a4552;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      }
+      .stat-label {
+        font-size: 12px;
+        color: #888;
+        margin-bottom: 4px;
+      }
+      .stat-value {
+        font-size: 22px;
+        font-weight: bold;
+        color: #1a1a1a;
+        margin-bottom: 2px;
+      }
+      .stat-subtext {
+        font-size: 11px;
+        color: #888;
+      }
+      .value-assessment {
+        font-size: 18px;
+        font-weight: 600;
+        margin-top: 8px;
+        text-align: center;
+      }
+      .overpriced {
+        color: #e74c3c;
+      }
+      .value-for-money {
+        color: #27ae60;
+      }
+      .fair-price {
+        color: #b87333;
+      }
+      button {
+        width: 100%;
+        background: #b87333;
+        border: none;
+        border-radius: 12px;
+        padding: 18px;
+        font-size: 20px;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+        margin-top: 30px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      }
+      button:hover {
+        background: #966328;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1 id="whiskey-name"></h1>
+      <div class="distillery" id="whiskey-distillery"></div>
+
+      <!-- All Participants' Submissions -->
+      <div class="section">
+        <div class="section-title">Individual Submissions</div>
+        <div id="participants-container"></div>
+      </div>
+
+      <!-- Overall Stats -->
+      <div class="section">
+        <div class="section-title">Overall Results</div>
+        <div id="stats-container"></div>
+      </div>
+
+      <button onclick="continueToWaiting()">Continue</button>
+    </div>
+
+    <script>
+      const API_BASE = window.location.origin + "/api";
+      let sessionId, whiskeyId, participantId, currentWhiskey;
+
+      // Parse URL
+      const pathParts = window.location.pathname.split("/");
+      if (pathParts[1] === "summary") {
+        sessionId = pathParts[2];
+        whiskeyId = pathParts[3];
+      }
+
+      participantId = localStorage.getItem("participantId");
+
+      async function loadSummary() {
+        try {
+          // Load whiskey
+          const sessionResponse = await fetch(
+            `${API_BASE}/tastings/${sessionId}`,
+          );
+          const sessionData = await sessionResponse.json();
+          currentWhiskey = sessionData.session.whiskeys.find(
+            (w) => w.id === whiskeyId,
+          );
+
+          if (!currentWhiskey) {
+            alert("Whiskey not found");
+            window.location.href = `/join/${sessionId}`;
+            return;
+          }
+
+          // Only show summary if whiskey is revealed or completed
+          if (
+            currentWhiskey.state !== "revealed" &&
+            currentWhiskey.state !== "completed"
+          ) {
+            window.location.href = `/join/${sessionId}`;
+            return;
+          }
+
+          document.getElementById("whiskey-name").textContent =
+            currentWhiskey.name;
+          document.getElementById("whiskey-distillery").textContent =
+            currentWhiskey.distillery;
+
+          // Load overall stats (includes all ratings and price guesses)
+          const statsResponse = await fetch(
+            `${API_BASE}/whiskeys/${whiskeyId}/stats`,
+          );
+          const statsData = await statsResponse.json();
+          const stats = statsData.stats;
+          const participantsContainer = document.getElementById(
+            "participants-container",
+          );
+          const statsContainer = document.getElementById("stats-container");
+
+          // Combine ratings and price guesses into one card per participant
+          const participantMap = new Map();
+
+          // Add ratings
+          if (statsData.ratings && statsData.ratings.length > 0) {
+            statsData.ratings
+              .filter((r) => r.nose_score !== null)
+              .forEach((rating) => {
+                const qualityScore = (
+                  (rating.nose_score +
+                    rating.palate_score +
+                    rating.finish_score) /
+                  3
+                ).toFixed(1);
+                participantMap.set(rating.participant_id, {
+                  ...rating,
+                  qualityScore,
+                  displayName: rating.display_name,
+                });
+              });
+          }
+
+          // Add price guesses
+          if (
+            statsData.priceGuesses &&
+            Array.isArray(statsData.priceGuesses) &&
+            statsData.priceGuesses.length > 0
+          ) {
+            statsData.priceGuesses.forEach((guess) => {
+              const existing = participantMap.get(guess.participant_id);
+              if (existing) {
+                existing.priceGuess = parseFloat(guess.guessed_price_zar || 0);
+              } else {
+                participantMap.set(guess.participant_id, {
+                  participant_id: guess.participant_id,
+                  displayName: guess.display_name || "Unknown",
+                  priceGuess: parseFloat(guess.guessed_price_zar || 0),
+                });
+              }
+            });
+          }
+
+          // Display combined cards
+          Array.from(participantMap.entries()).forEach(([pid, data]) => {
+            const isCurrentUser = pid === participantId;
+
+            const card = document.createElement("div");
+            card.className = `participant-card ${isCurrentUser ? "current-user" : ""}`;
+
+            let cardHTML = `
+              <div class="participant-header">
+                <div class="participant-name">
+                  ${data.displayName}${isCurrentUser ? " (You)" : ""}
+                </div>
+                ${data.qualityScore ? `<div class="quality-score-compact">Q: ${data.qualityScore}/5</div>` : ""}
+              </div>
+            `;
+
+            if (data.nose_score !== undefined) {
+              cardHTML += `
+                <div class="ratings-compact">
+                  <span class="rating-compact">Nose: ${data.nose_score}</span>
+                  <span class="rating-compact">Palate: ${data.palate_score}</span>
+                  <span class="rating-compact">Finish: ${data.finish_score}</span>
+                </div>
+              `;
+            }
+
+            if (data.priceGuess !== undefined) {
+              cardHTML += `
+                <div class="price-compact">Price: ZAR ${data.priceGuess.toFixed(2)}</div>
+              `;
+            }
+
+            card.innerHTML = cardHTML;
+            participantsContainer.appendChild(card);
+          });
+
+          if (stats.avgQuality) {
+            statsContainer.innerHTML += `
+            <div class="stat-card">
+              <div class="stat-label">Club Average Quality</div>
+              <div class="stat-value">${stats.avgQuality.toFixed(1)}/5</div>
+              <div class="stat-subtext">Based on ${stats.participantCount || 0} ratings</div>
+            </div>
+          `;
+          }
+
+          if (stats.avgPriceGuess) {
+            statsContainer.innerHTML += `
+            <div class="stat-card">
+              <div class="stat-label">Average Price Guess</div>
+              <div class="stat-value">ZAR ${stats.avgPriceGuess.toFixed(2)}</div>
+              <div class="stat-subtext">Based on ${statsData.priceGuesses?.length || 0} guesses</div>
+            </div>
+          `;
+          }
+
+          if (stats.minPriceGuess && stats.maxPriceGuess) {
+            statsContainer.innerHTML += `
+            <div class="stat-card">
+              <div class="stat-label">Price Range</div>
+              <div class="stat-value">ZAR ${stats.minPriceGuess.toFixed(2)} - ${stats.maxPriceGuess.toFixed(2)}</div>
+            </div>
+          `;
+          }
+
+          // Value Assessment
+          if (currentWhiskey?.actual_price_zar && stats.avgPriceGuess) {
+            const actualPrice = parseFloat(currentWhiskey.actual_price_zar);
+            const avgGuess = stats.avgPriceGuess;
+            const difference = avgGuess - actualPrice;
+            const percentDiff = ((difference / actualPrice) * 100).toFixed(1);
+
+            let assessmentHTML = "";
+            if (avgGuess < actualPrice) {
+              assessmentHTML = `
+                <div class="value-assessment overpriced">Overpriced</div>
+                <div class="stat-subtext">Club guessed ${Math.abs(percentDiff)}% lower</div>
+              `;
+            } else if (avgGuess > actualPrice) {
+              assessmentHTML = `
+                <div class="value-assessment value-for-money">Value for Money</div>
+                <div class="stat-subtext">Club guessed ${percentDiff}% higher</div>
+              `;
+            } else {
+              assessmentHTML = `
+                <div class="value-assessment fair-price">Fair Price</div>
+              `;
+            }
+
+            statsContainer.innerHTML += `
+            <div class="stat-card">
+              <div class="stat-label">Actual Price</div>
+              <div class="stat-value">ZAR ${actualPrice.toFixed(2)}</div>
+              ${assessmentHTML}
+            </div>
+          `;
+          }
+        } catch (error) {
+          console.error("Error loading summary:", error);
+          alert("Error loading summary data");
+        }
+      }
+
+      async function continueToWaiting() {
+        try {
+          // Check if there are more whiskeys to rate
+          const sessionResponse = await fetch(
+            `${API_BASE}/tastings/${sessionId}`,
+          );
+          const sessionData = await sessionResponse.json();
+          const allWhiskeys = sessionData.session.whiskeys || [];
+          const remainingWhiskeys = allWhiskeys.filter(
+            (w) => w.state !== "completed",
+          );
+
+          // If no more whiskeys to rate (all are completed), show thank you page
+          if (remainingWhiskeys.length === 0 && allWhiskeys.length > 0) {
+            window.location.href = `/thank-you/${sessionId}`;
+          } else {
+            // Otherwise, go back to waiting for next whiskey
+            window.location.href = `/join/${sessionId}`;
+          }
+        } catch (error) {
+          console.error("Error checking whiskeys:", error);
+          // Fallback to waiting screen
+          window.location.href = `/join/${sessionId}`;
+        }
+      }
+
+      // Poll to check if whiskey state changes (in case admin completes it)
+      async function pollWhiskeyState() {
+        try {
+          const sessionResponse = await fetch(
+            `${API_BASE}/tastings/${sessionId}`,
+          );
+          const sessionData = await sessionResponse.json();
+          const whiskey = sessionData.session.whiskeys.find(
+            (w) => w.id === whiskeyId,
+          );
+
+          if (
+            !whiskey ||
+            (whiskey.state !== "revealed" && whiskey.state !== "completed")
+          ) {
+            // If whiskey is no longer revealed/completed, go back to waiting
+            window.location.href = `/join/${sessionId}`;
+            return;
+          }
+        } catch (error) {
+          console.error("Error polling whiskey state:", error);
+        }
+
+        // Poll every 3 seconds
+        setTimeout(pollWhiskeyState, 3000);
+      }
+
+      loadSummary();
+      // Start polling after initial load
+      setTimeout(pollWhiskeyState, 3000);
+    </script>
+  </body>
+</html>

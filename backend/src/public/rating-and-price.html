@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rate & Guess Price - Tasting Room</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Montserrat:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family:
+          "Montserrat",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: #283645;
+        color: #fff;
+        min-height: 100vh;
+        padding: 20px;
+      }
+      .container {
+        max-width: 500px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 32px;
+        text-align: center;
+        margin-bottom: 8px;
+        font-family: "Playfair Display", serif;
+        font-weight: bold;
+      }
+      .distillery {
+        font-size: 20px;
+        color: #b87333;
+        text-align: center;
+        margin-bottom: 40px;
+      }
+      .section {
+        margin-bottom: 40px;
+      }
+      .section-title {
+        font-size: 24px;
+        text-align: center;
+        margin-bottom: 20px;
+        font-weight: 600;
+      }
+      .rating-section {
+        margin-bottom: 30px;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .rating-section label {
+        display: block;
+        font-size: 24px;
+        margin-bottom: 12px;
+        font-weight: 600;
+        color: #1a1a1a;
+      }
+      .button-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .rating-button {
+        flex: 1;
+        background: #283645;
+        border: 2px solid #3a4552;
+        border-radius: 8px;
+        padding: 16px;
+        text-align: center;
+        cursor: pointer;
+        font-size: 24px;
+        font-weight: 600;
+        color: #fff;
+        transition: all 0.2s;
+      }
+      .rating-button:hover {
+        border-color: #b87333;
+      }
+      .rating-button.selected {
+        background: #b87333;
+        border-color: #b87333;
+        color: #fff;
+      }
+      .rating-button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .instruction {
+        font-size: 20px;
+        text-align: center;
+        margin-bottom: 20px;
+      }
+      .input-container {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 20px;
+        border: 1px solid #3a4552;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .currency {
+        font-size: 24px;
+        color: #b87333;
+        margin-right: 12px;
+        font-weight: 600;
+      }
+      .price-input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        font-size: 48px;
+        color: #1a1a1a;
+        font-weight: bold;
+      }
+      .price-input:focus {
+        outline: none;
+      }
+      button {
+        width: 100%;
+        background: #b87333;
+        border: none;
+        border-radius: 12px;
+        padding: 18px;
+        font-size: 20px;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+        margin-top: 30px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      }
+      button:hover {
+        background: #966328;
+      }
+      button:disabled {
+        background: #4a4a4a;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1 id="whiskey-name"></h1>
+      <div class="distillery" id="whiskey-distillery"></div>
+
+      <!-- Rating Section -->
+      <div class="section">
+        <div class="section-title">Rating</div>
+
+        <div class="rating-section">
+          <label>Nose</label>
+          <div class="button-row" id="nose-buttons"></div>
+        </div>
+
+        <div class="rating-section">
+          <label>Palate</label>
+          <div class="button-row" id="palate-buttons"></div>
+        </div>
+
+        <div class="rating-section">
+          <label>Finish</label>
+          <div class="button-row" id="finish-buttons"></div>
+        </div>
+      </div>
+
+      <!-- Price Guess Section -->
+      <div class="section">
+        <div class="section-title">Price Guess</div>
+        <p class="instruction">How much do you think this whiskey costs?</p>
+
+        <div class="input-container">
+          <span class="currency">ZAR</span>
+          <input
+            type="number"
+            id="price"
+            class="price-input"
+            placeholder="0.00"
+            step="0.01"
+            min="0"
+          />
+        </div>
+      </div>
+
+      <button onclick="submitAll()">Submit</button>
+    </div>
+
+    <script>
+      const API_BASE = window.location.origin + "/api";
+      let sessionId, whiskeyId, participantId, currentWhiskey;
+
+      // Parse URL to get sessionId and whiskeyId
+      const pathParts = window.location.pathname.split("/");
+      if (pathParts[1] === "rate") {
+        sessionId = pathParts[2];
+        whiskeyId = pathParts[3];
+      } else if (pathParts[1] === "guess") {
+        sessionId = pathParts[2];
+        whiskeyId = pathParts[3];
+      }
+
+      participantId = localStorage.getItem("participantId");
+
+      let noseScore = 3;
+      let palateScore = 3;
+      let finishScore = 3;
+
+      // Create rating buttons
+      function createRatingButtons(containerId, currentValue, onSelect) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = "";
+        for (let i = 1; i <= 5; i++) {
+          const button = document.createElement("button");
+          button.className = "rating-button";
+          if (i === currentValue) {
+            button.classList.add("selected");
+          }
+          button.textContent = i;
+          button.onclick = () => {
+            // Remove selected from all buttons
+            container.querySelectorAll(".rating-button").forEach((btn) => {
+              btn.classList.remove("selected");
+            });
+            // Add selected to clicked button
+            button.classList.add("selected");
+            onSelect(i);
+          };
+          container.appendChild(button);
+        }
+      }
+
+      // Load whiskey details and existing data
+      async function loadData() {
+        try {
+          const response = await fetch(`${API_BASE}/tastings/${sessionId}`);
+          const data = await response.json();
+          currentWhiskey = data.session.whiskeys.find(
+            (w) => w.id === whiskeyId,
+          );
+
+          if (!currentWhiskey) {
+            alert("Whiskey not found");
+            window.location.href = `/join/${sessionId}`;
+            return;
+          }
+
+          document.getElementById("whiskey-name").textContent =
+            currentWhiskey.name;
+          document.getElementById("whiskey-distillery").textContent =
+            currentWhiskey.distillery;
+
+          // Load existing rating
+          try {
+            const ratingResponse = await fetch(
+              `${API_BASE}/ratings?participantId=${participantId}&whiskeyId=${whiskeyId}`,
+            );
+            if (ratingResponse.ok) {
+              const ratingData = await ratingResponse.json();
+              if (ratingData.rating && ratingData.rating.nose_score !== null) {
+                // User has already submitted - redirect to waiting screen
+                window.location.href = `/join/${sessionId}`;
+                return;
+              }
+              if (ratingData.rating) {
+                noseScore = ratingData.rating.nose_score || 3;
+                palateScore = ratingData.rating.palate_score || 3;
+                finishScore = ratingData.rating.finish_score || 3;
+              }
+            }
+          } catch (error) {
+            console.error("Error loading rating:", error);
+          }
+
+          // Create rating buttons
+          createRatingButtons("nose-buttons", noseScore, (value) => {
+            noseScore = value;
+          });
+          createRatingButtons("palate-buttons", palateScore, (value) => {
+            palateScore = value;
+          });
+          createRatingButtons("finish-buttons", finishScore, (value) => {
+            finishScore = value;
+          });
+
+          // Load existing price guess
+          try {
+            const guessResponse = await fetch(
+              `${API_BASE}/price-guesses?participantId=${participantId}&whiskeyId=${whiskeyId}`,
+            );
+            if (guessResponse.ok) {
+              const guessData = await guessResponse.json();
+              if (guessData.priceGuess) {
+                document.getElementById("price").value =
+                  guessData.priceGuess.guessed_price_zar;
+              }
+            }
+          } catch (error) {
+            console.error("Error loading price guess:", error);
+          }
+        } catch (error) {
+          console.error("Error loading data:", error);
+          alert("Error loading whiskey data");
+        }
+      }
+
+      async function submitAll() {
+        const price = parseFloat(document.getElementById("price").value);
+
+        // Validate price if entered
+        if (price && (isNaN(price) || price <= 0)) {
+          alert("Please enter a valid price");
+          return;
+        }
+
+        try {
+          // Submit rating (can submit during rating_open phase or later)
+          if (
+            currentWhiskey.state === "rating_open" ||
+            currentWhiskey.state === "price_guess_open" ||
+            currentWhiskey.state === "revealed"
+          ) {
+            const ratingResponse = await fetch(`${API_BASE}/ratings`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                participantId,
+                whiskeyId,
+                noseScore: noseScore,
+                palateScore: palateScore,
+                finishScore: finishScore,
+              }),
+            });
+
+            if (!ratingResponse.ok) {
+              const errorData = await ratingResponse.json();
+              throw new Error(errorData.error || "Failed to submit rating");
+            }
+          }
+
+          // Submit price guess if price is entered (can submit during rating_open phase too)
+          if (price && !isNaN(parseFloat(price)) && parseFloat(price) > 0) {
+            const guessResponse = await fetch(`${API_BASE}/price-guesses`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                participantId,
+                whiskeyId,
+                guessedPriceZAR: parseFloat(price),
+              }),
+            });
+
+            if (!guessResponse.ok) {
+              const errorData = await guessResponse.json();
+              throw new Error(
+                errorData.error || "Failed to submit price guess",
+              );
+            }
+          }
+
+          alert("Submitted successfully!");
+          window.location.href = `/join/${sessionId}`;
+        } catch (error) {
+          alert("Error: " + error.message);
+        }
+      }
+
+      loadData();
+    </script>
+  </body>
+</html>

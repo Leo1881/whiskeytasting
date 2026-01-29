@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Results - Tasting Room</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Montserrat:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family:
+          "Montserrat",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: #283645;
+        color: #fff;
+        min-height: 100vh;
+        padding: 20px;
+      }
+      .container {
+        max-width: 500px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 32px;
+        text-align: center;
+        margin-bottom: 8px;
+        font-family: "Playfair Display", serif;
+        font-weight: bold;
+      }
+      .distillery {
+        font-size: 20px;
+        color: #b87333;
+        text-align: center;
+        margin-bottom: 40px;
+      }
+      .stat-box {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 16px;
+        border: 1px solid #3a4552;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .stat-box.actual-price {
+        border-color: #b87333;
+        border-width: 2px;
+      }
+      .stat-label {
+        font-size: 16px;
+        color: #b0b0b0;
+        margin-bottom: 8px;
+      }
+      .stat-value {
+        font-size: 28px;
+        font-weight: bold;
+        color: #1a1a1a;
+      }
+      .actual-price .stat-value {
+        font-size: 36px;
+        color: #b87333;
+      }
+      .value-section {
+        margin-top: 30px;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .value-section label {
+        display: block;
+        font-size: 24px;
+        margin-bottom: 12px;
+        color: #1a1a1a;
+        font-weight: 600;
+      }
+      input[type="range"] {
+        width: 100%;
+        height: 40px;
+        margin-bottom: 8px;
+      }
+      .score {
+        font-size: 32px;
+        color: #b87333;
+        text-align: center;
+        font-weight: bold;
+        margin-bottom: 20px;
+      }
+      button {
+        width: 100%;
+        background: #b87333;
+        border: none;
+        border-radius: 12px;
+        padding: 18px;
+        font-size: 20px;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      }
+      button:hover {
+        background: #966328;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1 id="whiskey-name"></h1>
+      <div class="distillery" id="whiskey-distillery"></div>
+
+      <div id="stats-container"></div>
+
+      <div id="value-section" class="value-section" style="display: none">
+        <label>Value for Money</label>
+        <input type="range" id="value" min="0" max="10" step="0.5" value="5" />
+        <div class="score" id="value-score">5</div>
+        <button onclick="submitValue()">Submit Value Rating</button>
+      </div>
+    </div>
+
+    <script>
+      const API_BASE = window.location.origin + "/api";
+      const sessionId = window.location.pathname
+        .split("/results/")[1]
+        .split("/")[0];
+      const whiskeyId = window.location.pathname
+        .split("/results/")[1]
+        .split("/")[1];
+      const participantId = localStorage.getItem("participantId");
+
+      async function loadResults() {
+        // Load whiskey
+        const sessionResponse = await fetch(
+          `${API_BASE}/tastings/${sessionId}`,
+        );
+        const sessionData = await sessionResponse.json();
+        const whiskey = sessionData.session.whiskeys.find(
+          (w) => w.id === whiskeyId,
+        );
+
+        document.getElementById("whiskey-name").textContent = whiskey.name;
+        document.getElementById("whiskey-distillery").textContent =
+          whiskey.distillery;
+
+        // Load stats
+        const statsResponse = await fetch(
+          `${API_BASE}/whiskeys/${whiskeyId}/stats`,
+        );
+        const statsData = await statsResponse.json();
+
+        const stats = statsData.stats;
+        const container = document.getElementById("stats-container");
+
+        if (stats.avgQuality) {
+          container.innerHTML += `
+          <div class="stat-box">
+            <div class="stat-label">Club Avg Quality</div>
+            <div class="stat-value">${stats.avgQuality.toFixed(1)}</div>
+          </div>
+        `;
+        }
+
+        if (stats.avgPriceGuess) {
+          container.innerHTML += `
+          <div class="stat-box">
+            <div class="stat-label">Avg Price Guess</div>
+            <div class="stat-value">ZAR ${stats.avgPriceGuess.toFixed(2)}</div>
+          </div>
+        `;
+        }
+
+        if (stats.minPriceGuess && stats.maxPriceGuess) {
+          container.innerHTML += `
+          <div class="stat-box">
+            <div class="stat-label">Price Range</div>
+            <div class="stat-value">ZAR ${stats.minPriceGuess.toFixed(2)} - ${stats.maxPriceGuess.toFixed(2)}</div>
+          </div>
+        `;
+        }
+
+        container.innerHTML += `
+        <div class="stat-box actual-price">
+          <div class="stat-label">Actual Price</div>
+          <div class="stat-value">ZAR ${parseFloat(whiskey.actual_price_zar).toFixed(2)}</div>
+        </div>
+      `;
+
+        // Check if value rating needed
+        const ratingResponse = await fetch(
+          `${API_BASE}/ratings/participant/${participantId}/whiskey/${whiskeyId}`,
+        );
+        const ratingData = await ratingResponse.json();
+
+        if (ratingData.rating && !ratingData.rating.value_score) {
+          document.getElementById("value-section").style.display = "block";
+        }
+      }
+
+      document.getElementById("value").addEventListener("input", (e) => {
+        document.getElementById("value-score").textContent = Math.round(
+          e.target.value,
+        );
+      });
+
+      async function submitValue() {
+        const value = Math.round(document.getElementById("value").value);
+        const ratingResponse = await fetch(
+          `${API_BASE}/ratings/participant/${participantId}/whiskey/${whiskeyId}`,
+        );
+        const ratingData = await ratingResponse.json();
+
+        if (!ratingData.rating) {
+          alert("Rating not found");
+          return;
+        }
+
+        try {
+          const response = await fetch(
+            `${API_BASE}/ratings/${ratingData.rating.id}/value`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ valueScore: value }),
+            },
+          );
+
+          if (!response.ok) throw new Error("Failed to submit");
+
+          alert("Value rating submitted!");
+          document.getElementById("value-section").style.display = "none";
+        } catch (error) {
+          alert("Error: " + error.message);
+        }
+      }
+
+      loadResults();
+    </script>
+  </body>
+</html>
